@@ -15,6 +15,14 @@ import useBoletoTimers from './useBoletoTimers';
 import { segundosBoleto, textoTimerBoleto } from '../../lib/boletoTimer';
 
 const data = (v: string) => v ? v.split('-').reverse().join('/') : '—';
+const ORDENACOES = {
+  'data-desc': 'Data da negociação: mais recente primeiro',
+  'data-asc': 'Data da negociação: mais antiga primeiro',
+  'valor-desc': 'Valor: maior para menor',
+  'valor-asc': 'Valor: menor para maior',
+};
+type Ordenacao = keyof typeof ORDENACOES;
+
 const cnpj = (v: string) => v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
 export default function NegociacoesPagina({ nomeUsuario }: { nomeUsuario: string }) {
   const router = useRouter();
@@ -29,6 +37,7 @@ export default function NegociacoesPagina({ nomeUsuario }: { nomeUsuario: string
   const [criterio, setCriterio] = useState<CriterioPeriodo>('negociacoes');
   const [origem, setOrigem] = useState('');
   const [todoHistorico, setTodoHistorico] = useState(true);
+  const [ordenacao, setOrdenacao] = useState<Ordenacao>('data-desc');
   const [tipo, setTipo] = useState(''); const [status, setStatus] = useState('');
   const [hoje, setHoje] = useState(hojeBrasil());
   const [exportando, setExportando] = useState(false);
@@ -43,6 +52,16 @@ export default function NegociacoesPagina({ nomeUsuario }: { nomeUsuario: string
   }, []);
   useEffect(() => { void carregar(); const timer = window.setInterval(() => setHoje(hojeBrasil()), 60000); return () => window.clearInterval(timer); }, [carregar]);
   const filtradas = negociacoesDoPeriodo(lista, todoHistorico ? null : mes, criterio).filter(n => (!tipo || n.tipo === tipo) && (!status || statusNegociacao(n, hoje) === status) && correspondeBuscaNegociacao(n, busca) && (!origem || (origem === 'contratos' ? !!n.contratoId : !n.contratoId)));
+  filtradas.sort((a, b) => {
+    if (ordenacao === 'valor-desc') return b.totalCentavos - a.totalCentavos;
+    if (ordenacao === 'valor-asc') return a.totalCentavos - b.totalCentavos;
+    // Datas ausentes ficam no fim em ambos os sentidos.
+    if (!a.dataNegociacao) return b.dataNegociacao ? 1 : 0;
+    if (!b.dataNegociacao) return -1;
+    return ordenacao === 'data-asc'
+      ? a.dataNegociacao.localeCompare(b.dataNegociacao)
+      : b.dataNegociacao.localeCompare(a.dataNegociacao);
+  });
   const resumo = resumoNegociacoes(filtradas);
   const acordosParaExportar = lista.filter(n => (!tipo || n.tipo === tipo) && (!status || statusNegociacao(n, hoje) === status) && correspondeBuscaNegociacao(n, busca) && (!origem || (origem === 'contratos' ? !!n.contratoId : !n.contratoId)));
   const diario = resumoNegociacoesDiarias(acordosParaExportar, mes, hoje);
@@ -50,7 +69,7 @@ export default function NegociacoesPagina({ nomeUsuario }: { nomeUsuario: string
     setExportando(true); setErro('');
     try {
       const { baixarRelatorioNegociacoes } = await import('../../lib/negociacoesExcel');
-      const filtros = [origem && `Origem: ${origem}`, busca && `Empresa/CNPJ: ${busca}`, todoHistorico ? 'Todo o histórico' : `${criterio === 'negociacoes' ? 'Mês das negociações' : criterio === 'recebimentos' ? 'Mês dos pagamentos' : 'Mês dos recebíveis'}: ${mes}`, tipo && `Tipo: ${tipo === 'avista' ? 'À vista' : 'Parcelada'}`, status && `Status: ${STATUS[status as keyof typeof STATUS]}`].filter(Boolean).join(' · ');
+      const filtros = [origem && `Origem: ${origem}`, busca && `Empresa/CNPJ: ${busca}`, todoHistorico ? 'Todo o histórico' : `${criterio === 'negociacoes' ? 'Mês das negociações' : criterio === 'recebimentos' ? 'Mês dos pagamentos' : 'Mês dos recebíveis'}: ${mes}`, tipo && `Tipo: ${tipo === 'avista' ? 'À vista' : 'Parcelada'}`, status && `Status: ${STATUS[status as keyof typeof STATUS]}`, `Ordenação: ${ORDENACOES[ordenacao]}`].filter(Boolean).join(' · ');
       await baixarRelatorioNegociacoes(filtradas, { hoje, mes: todoHistorico ? undefined : mes, filtros, criterio, acordosCompletos: acordosParaExportar });
       setAviso('Excel gerado com parcelas do período, acordos e resumo em abas separadas.');
     } catch { setErro('Não foi possível gerar o Excel. Tente novamente.'); }
@@ -83,7 +102,8 @@ export default function NegociacoesPagina({ nomeUsuario }: { nomeUsuario: string
       <label>Origem<select className="crm-input" value={origem} onChange={e => setOrigem(e.target.value)}><option value="">Contratos e negociações CRM</option><option value="contratos">Somente contratos</option><option value="crm">Somente negociações CRM</option></select></label>
       <label>Tipo<select className="crm-input" value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Todos</option><option value="avista">À vista</option><option value="parcelada">Parcelada</option></select></label>
       <label>Status<select className="crm-input" value={status} onChange={e => setStatus(e.target.value)}><option value="">Todos</option>{Object.entries(STATUS).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
-      <button className="crm-btn crm-btn-ghost" onClick={() => { setBusca(''); setOrigem(''); setCriterio('recebimentos'); setTodoHistorico(true); setMes(hojeBrasil().slice(0, 7)); setTipo(''); setStatus(''); }}>Limpar filtros</button>
+      <label>Ordenar por<select className="crm-input" value={ordenacao} onChange={e => setOrdenacao(e.target.value as Ordenacao)}>{Object.entries(ORDENACOES).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}</select></label>
+      <button className="crm-btn crm-btn-ghost" onClick={() => { setBusca(''); setOrigem(''); setCriterio('recebimentos'); setTodoHistorico(true); setMes(hojeBrasil().slice(0, 7)); setTipo(''); setStatus(''); setOrdenacao('data-desc'); }}>Limpar filtros</button>
     </div>
     {!todoHistorico && <section className="neg-daily" aria-labelledby="neg-daily-title" aria-busy={carregando}>
       <h2 id="neg-daily-title">Resumo diário de negociações · {mes.split('-').reverse().join('/')}</h2>
