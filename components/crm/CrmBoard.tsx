@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import type { LeadCrmResumo, FaixaProgressoId, EstagioConfigCrm } from "../../lib/crm";
 import { ESTAGIOS, FAIXAS_PROGRESSO, formatarMoedaCompacta } from "../../lib/crm";
 import LeadCard from "./LeadCard";
+import ExportarGrupoBotao from "./ExportarGrupoBotao";
 import LeadPainel from "./LeadPainel";
 import ImportarModal from "./ImportarModal";
 import { agruparPorColuna, filtrarColunas, FILTRO_COLUNA_VAZIO, aplicarFiltroColuna, type ColunaFiltroState } from "../../lib/crmQuadro";
@@ -114,7 +115,7 @@ export default function CrmBoard({
 
   async function recarregar() {
     try {
-      const resposta = await fetch("/api/crm/leads");
+      const resposta = await fetch("/api/crm/leads", { cache: "no-store" });
       const dados = await resposta.json();
       if (resposta.ok) setLeads(dados);
     } catch {
@@ -237,6 +238,8 @@ export default function CrmBoard({
                 <IconPlus size={13} /> Adicionar
               </button>
 
+              <ExportarGrupoBotao leads={leads} grupo={estagio} />
+
               <ColunaFiltros filtro={filtroColuna} onMudar={(novo) => atualizarFiltroColuna(estagio.id, novo)} />
 
               <div
@@ -316,7 +319,7 @@ export default function CrmBoard({
         <GerenciarGruposPainel estagios={estagios} onFechar={() => setModalGerenciarGrupos(false)} onAtualizar={setEstagios} />
       )}
 
-      {modalHistorico && <HistoricoGeralPainel estagios={estagios} onFechar={() => setModalHistorico(false)} onAbrirLead={id => {
+      {modalHistorico && <HistoricoGeralPainel estagios={estagios} onAtualizado={recarregar} onFechar={() => setModalHistorico(false)} onAbrirLead={id => {
         const lead = leads.find(item => item.id === id);
         if (!lead) { showToast("Empresa indisponível. Atualize o quadro.", "erro"); return; }
         setModalHistorico(false);
