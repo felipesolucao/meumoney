@@ -118,3 +118,21 @@ test('mês do acordo inclui negociações sem vencimento e mantém o cronograma 
   assert.deepEqual(negociacoesDoMes(resultado, '2026-11', 'negociacoes'), resultado);
   assert.deepEqual(negociacoesDoMes([acordo], '2027-11', 'negociacoes'), []);
 });
+
+test('vencimentos de novembro incluem acordos antigos, pagos em outubro, parciais e pendentes', () => {
+  const parcelas = [
+    { numero: 1, vencimento: '2026-11-01', valorCentavos: 1000, pagoCentavos: 1000, dataPagamento: '2026-10-20' },
+    { numero: 2, vencimento: '2026-11-20', valorCentavos: 2000, pagoCentavos: 500, dataPagamento: '2026-10-20' },
+    { numero: 3, vencimento: '2026-12-20', valorCentavos: 3000, pagoCentavos: 0, dataPagamento: '' },
+  ];
+  const antigos = [{ ...n, dataNegociacao: '2026-08-01', parcelas }, { ...n, id: 'contrato:1', contratoId: '1', parcelas }];
+  const resultado = negociacoesDoMes(antigos, '2026-11', 'vencimentos');
+  assert.equal(resultado.length, 2);
+  for (const item of resultado) {
+    assert.equal(item.totalCentavos, 3000);
+    assert.deepEqual(item.parcelas.map(p => p.numero), [1, 2]);
+    assert.equal(item.totalParcelasAcordo, 3);
+  }
+  assert.deepEqual(negociacoesDoMes(resultado, '2026-11', 'vencimentos'), resultado);
+  assert.equal(antigos[0].parcelas.length, 3);
+});

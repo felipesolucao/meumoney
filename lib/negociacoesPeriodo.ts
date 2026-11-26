@@ -1,6 +1,6 @@
 import type { Negociacao } from './negociacoes';
 
-export type CriterioPeriodo = 'negociacoes' | 'recebiveis' | 'recebimentos';
+export type CriterioPeriodo = 'negociacoes' | 'recebiveis' | 'recebimentos' | 'vencimentos';
 
 export type NegociacaoPeriodo = Negociacao & { totalParcelasAcordo?: number };
 
@@ -13,6 +13,7 @@ export function negociacoesDoMes(negociacoes: NegociacaoPeriodo[], mes: string, 
   return negociacoes.flatMap(n => {
     // Um pagamento transfere a parcela inteira para sua competência, preservando o vencimento original.
     const parcelas = n.parcelas.filter(p => {
+      if (criterio === 'vencimentos') return !!p.vencimento && p.vencimento.startsWith(`${mes}-`);
       if (criterio === 'recebimentos') return p.pagoCentavos > 0 && !!p.dataPagamento && p.dataPagamento.startsWith(`${mes}-`);
       const referencia = p.pagoCentavos > 0 && p.dataPagamento ? p.dataPagamento : p.vencimento;
       return referencia.startsWith(`${mes}-`);

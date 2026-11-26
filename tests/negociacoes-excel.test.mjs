@@ -151,3 +151,22 @@ test('Excel por mês da negociação inclui acordo novo sem pagamento com parcel
   assert.equal(sheet.getCell('L2').value, 100);
   assert.equal(sheet.getCell('O2').value.toISOString(), '2026-12-10T00:00:00.000Z');
 });
+
+test('novembro soma contratos e negociações antigos por vencimento e separa saldos por origem', () => {
+  const antigo = { ...acordo(), parcelas: [
+    { numero: 1, vencimento: '2026-11-10', valorCentavos: 1000, pagoCentavos: 1000, dataPagamento: '2026-10-20', situacao: 'aguardando' },
+    { numero: 2, vencimento: '2026-11-26', valorCentavos: 2000, pagoCentavos: 500, dataPagamento: '2026-10-20', situacao: 'aguardando' },
+    { numero: 3, vencimento: '2026-12-26', valorCentavos: 9000, pagoCentavos: 0, dataPagamento: '', situacao: 'aguardando' },
+  ] };
+  const contrato = { ...acordo(), id: 'contrato:c1', contratoId: 'c1', parcelas: [
+    { numero: 1, vencimento: '2026-11-01', valorCentavos: 4000, pagoCentavos: 1000, dataPagamento: '2026-11-02', situacao: 'aguardando' },
+  ] };
+  const workbook = criarRelatorioNegociacoes([antigo, contrato], { mes: '2026-11', criterio: 'vencimentos', hoje: '2026-11-26' });
+  const sheet = workbook.getWorksheet('Negociações');
+  assert.equal(sheet.rowCount, 4);
+  assert.equal(sheet.getRow(3).getCell(9).value, 'PAGO');
+  const totais = workbook.getWorksheet('Totais por origem');
+  assert.deepEqual(totais.getRow(2).values.slice(1), ['Contratos + negociações', 70, 25, 45, 30]);
+  assert.deepEqual(totais.getRow(3).values.slice(1), ['Somente negociações', 30, 15, 15, 0]);
+  assert.deepEqual(totais.getRow(4).values.slice(1), ['Somente contratos', 40, 10, 30, 30]);
+});

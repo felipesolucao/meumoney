@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { negociacoesDoMes, type CriterioPeriodo, type NegociacaoPeriodo } from './negociacoesPeriodo';
-import { hojeBrasil, saldoNegociacao, statusNegociacao, statusParcela, type Negociacao } from './negociacoes';
+import { hojeBrasil, resumoNegociacoesPorOrigem, saldoNegociacao, statusNegociacao, statusParcela, type Negociacao } from './negociacoes';
 
 const MOEDA = '"R$" #,##0.00';
 const CORES = { pago: 'FF70A64F', aguardando: 'FF4C78D0', atrasado: 'FF990F08', em_aberto: 'FFFFFFFF' };
@@ -75,6 +75,13 @@ export function criarRelatorioNegociacoes(negociacoes: Negociacao[], opcoes: Opc
   planilha.autoFilter = { from: 'A1', to: `Q${Math.max(1, planilha.rowCount)}` };
   adicionarAcordos(workbook, completos, hoje, opcoes.mes);
   adicionarResumo(workbook, ordenadas, hoje, opcoes.mes ? referencia : '', opcoes.filtros);
+  const origens = workbook.addWorksheet('Totais por origem');
+  cabecalho(origens, ['ORIGEM', 'VALOR TOTAL', 'SALDO RECEBIDO', 'SALDO A RECEBER', 'EM ATRASO'], [30, 22, 22, 22, 22]);
+  for (const r of resumoNegociacoesPorOrigem(ordenadas, hoje)) {
+    const linha = origens.addRow([r.origem, r.total / 100, r.recebido / 100, r.aReceber / 100, r.atrasado / 100]);
+    formatarLinha(linha);
+    for (const coluna of [2, 3, 4, 5]) linha.getCell(coluna).numFmt = MOEDA;
+  }
   return workbook;
 }
 
@@ -117,7 +124,7 @@ function adicionarResumo(workbook: ExcelJS.Workbook, negociacoes: Negociacao[], 
   for (const coluna of [5, 6, 7, 8]) total.getCell(coluna).numFmt = MOEDA;
   resumo.addRow([]);
   resumo.addRow(['Aba Negociações: uma linha por parcela do período selecionado. Débito e parcelas originais se repetem; use os totais desta aba para evitar duplicidade.']);
-  resumo.addRow(['Negociação = parcela/total. Valor a receber = saldo da parcela após os pagamentos, nunca negativo. Valor pago = valor efetivamente recebido da parcela; Data PGTO = data do pagamento da parcela. Com valor pago, a parcela entra no mês do pagamento; sem pagamento, no mês do vencimento.']);
+  resumo.addRow(['Negociação = parcela/total. Valor a receber = saldo da parcela após os pagamentos, nunca negativo. Valor pago = valor efetivamente recebido da parcela; Data PGTO = data do pagamento da parcela. No modo Parcelas pelo vencimento, a parcela permanece no mês do vencimento mesmo após pagamento. Os demais modos seguem o critério selecionado nos filtros.']);
   resumo.addRow(['Na aba Negociações, a coluna original Parcelas em atraso informa as parcelas originais do débito. Situação do acordo considera todas as parcelas; sem vencimento definido não é classificado como em dia. Situação compara a data do acordo ao mês de referência.']);
   resumo.addRow(['Cores: verde = pago; azul = aguardando pagamento; vermelho = atrasada; branco = em aberto. Status calculados na data de emissão. Valores e saldo limitados às parcelas do período.']);
   for (let i = resumo.rowCount - 3; i <= resumo.rowCount; i++) { resumo.mergeCells(i, 1, i, 10); resumo.getRow(i).height = 30; resumo.getCell(i, 1).alignment = { wrapText: true }; }
