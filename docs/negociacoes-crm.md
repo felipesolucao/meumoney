@@ -190,3 +190,55 @@ completo. O Excel acompanha a seleção e identifica quando abrange todo o hist�
 
 Esta alteração não modifica registros nem exige migração. A presença dos contratos
 reais relatados pelo usuário precisa ser conferida no ambiente de produção.
+
+
+### Modalidade e acordos no Excel
+
+O Excel inclui modalidade (À vista/Parcelada), vencimento, ID e situação do
+acordo completo em cada linha da aba Negociações. A situação geral considera
+todas as parcelas na data de emissão: Pago, Em atraso, Em dia ou Sem vencimento
+definido. Uma parcela fora do mês também pode deixar o acordo em atraso.
+
+Em Mês específico, a aba **Negociadas no mês** lista uma linha por acordo
+firmado naquele mês, inclusive quando a primeira parcela vence em outro mês.
+Os filtros de empresa e modalidade são respeitados; o filtro de status nessa
+aba considera o acordo completo. A aba detalhada mantém o filtro de status das
+parcelas do período. No histórico, a nova aba chama-se **Acordos completos**.
+Ela mostra valores integrais, modalidade, quantidade de parcelas e números das
+parcelas atualmente em atraso. Os totais do resumo continuam limitados ao recorte
+de recebíveis e podem diferir dos acordos firmados no mês.
+
+A aba Negociações mantém a numeração original (por exemplo, 3/12), data do
+último pagamento e valor acumulado recebido. No recorte mensal, uma parcela
+com valor e data de pagamento entra no mês desse pagamento; sem pagamento,
+entra no mês do vencimento. O cadastro não mantém um extrato de cada pagamento
+parcial, portanto o Excel não distribui o acumulado entre meses anteriores.
+
+
+### Recebimentos por data de pagamento
+
+No CRM, Mês específico abre em **Recebimentos pela data do pagamento**:
+seleciona somente parcelas com valor recebido positivo e pagamento no mês,
+inclusive parciais, contratos antigos e pagamentos antecipados ou atrasados.
+O Excel usa exatamente esse recorte. A alternativa **Recebíveis** preserva
+pagamentos e pendências do comportamento anterior. Busca ignora acentos e
+procura também nome do funil, documento sem máscara e código do contrato.
+
+**Parcelas → Recebidas** passa a usar `pagoEm`, incluindo o último dia inteiro
+do mês e pagamentos parciais. Antes, usava vencimento e somente quitações.
+Os grupos e cartões agora mostram a data do recebimento. Para comparar no CRM,
+selecione origem **Somente contratos**, Status **Todos**, o mesmo mês e limpe
+empresa/tipo. Negociações cadastradas diretamente no CRM não existem na tela
+Parcelas e são uma origem adicional, identificada pelo filtro Origem.
+
+O armazenamento ainda mantém o acumulado e a última data de pagamento por
+parcela; pagamentos parciais em meses diferentes não são um extrato mensal.
+Parcelas pagas sem data precisam ser corrigidas na origem e não têm mês inferido
+pelo vencimento no modo Recebimentos. Nenhuma migração é necessária.
+
+
+O período **Mês específico** usa por padrão **Negociações pela data do acordo**.
+Assim, um acordo de novembro aparece em novembro mesmo sem pagamento e com
+vencimento em dezembro. Esse critério preserva todas as parcelas e o valor total
+do acordo na tela e no Excel. Os critérios de recebimentos por pagamento e de
+recebíveis por pagamento/vencimento continuam disponíveis em **Consultar**.

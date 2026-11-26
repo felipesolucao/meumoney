@@ -29,6 +29,8 @@ export default function ColunaFiltros({ filtro, onMudar }: { filtro: ColunaFiltr
           <option value="parcelas_asc">Menor quantidade de parcelas</option>
           <option value="valor_desc">Maior valor em aberto</option>
           <option value="valor_asc">Menor valor em aberto</option>
+          <option value="vencimento_asc">Vencimento mais antigo</option>
+          <option value="vencimento_desc">Vencimento mais recente</option>
         </select>
       </div>
     </div>
