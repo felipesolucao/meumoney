@@ -52,11 +52,6 @@ export default function NegociacoesPagina({ nomeUsuario }: { nomeUsuario: string
     finally { setCarregando(false); }
   }, []);
   useEffect(() => { void carregar(); const timer = window.setInterval(() => setHoje(hojeBrasil()), 60000); return () => window.clearInterval(timer); }, [carregar]);
-  useEffect(() => {
-    const atualizarAoVoltar = () => { if (document.visibilityState === 'visible') void carregar(); };
-    document.addEventListener('visibilitychange', atualizarAoVoltar);
-    return () => document.removeEventListener('visibilitychange', atualizarAoVoltar);
-  }, [carregar]);
   const filtradas = negociacoesDoPeriodo(lista, todoHistorico ? null : mes, criterio).filter(n => (!tipo || n.tipo === tipo) && (!status || statusNegociacao(n, hoje) === status) && correspondeBuscaNegociacao(n, busca) && (!origem || (origem === 'contratos' ? !!n.contratoId : !n.contratoId)));
   filtradas.sort((a, b) => {
     if (ordenacao === 'valor-desc') return b.totalCentavos - a.totalCentavos;

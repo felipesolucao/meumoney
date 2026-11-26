@@ -1,5 +1,5 @@
 // Estado do quadro, busca e modais. Arraste de cards vive em useKanbanDrag;
-// atualização ao voltar de outra aba vive em useAtualizarFunil.
+// sincronização dos dados recebidos vive em useAtualizarFunil.
 "use client";
 
 import { useMemo, useState } from "react";
@@ -123,7 +123,7 @@ export default function CrmBoard({
     }
   }
 
-  useAtualizarFunil(leadsIniciais, setLeads, Boolean(drag || leadEditando || modalNovoEstagio));
+  useAtualizarFunil(leadsIniciais, setLeads);
 
   const buscaNormalizada = busca.trim().toLowerCase();
   const colunas = useMemo(

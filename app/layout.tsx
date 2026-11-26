@@ -12,7 +12,6 @@ import AppShell from "../components/AppShell";
 import { obterSessao } from "../lib/auth";
 import ToastProvider from "../components/ToastProvider";
 import ThemeProvider, { SCRIPT_TEMA_INICIAL } from "../components/ThemeProvider";
-import PwaAtualizador from "../components/PwaAtualizador";
 
 
 export const metadata: Metadata = {
@@ -91,7 +90,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA_INICIAL }} />
       </head>
       <body className="font-sans">
-        <PwaAtualizador />
         <ThemeProvider>
           <ToastProvider>
             <AppShell nome={sessao?.nome}>{children}</AppShell>
