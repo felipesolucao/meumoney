@@ -109,7 +109,7 @@ test('resumo exporta tipo e situação pelo mês selecionado, inclusive à vista
     assert.equal(resumo.getCell('L5').value, 'SITUAÇÃO');
     assert.equal(resumo.getCell('K6').value, tipoEsperado);
     assert.equal(resumo.getCell('L6').value, situacaoEsperada);
-    assert.equal(resumo.autoFilter, 'A5:M6');
+    assert.equal(resumo.autoFilter, 'A5:N6');
     assert.equal(resumo.getCell('L1').isMerged, true);
   }
 });
@@ -257,4 +257,16 @@ test('parcela 2/3 paga de acordo antigo aparece no filtro Pago e no Excel como p
   assert.equal(resumo.getCell('M6').value, '2/3');
   assert.equal(resumo.getCell('G7').value, 25);
   assert.equal(JSON.stringify(n), antes);
+});
+
+test('resumo relaciona datas às parcelas recebidas e deixa sem pagamento em branco', async () => {
+  const workbook = criarRelatorioNegociacoes([acordo()], { hoje: '2026-12-01' });
+  const loaded = new ExcelJS.Workbook();
+  await loaded.xlsx.load(await workbook.xlsx.writeBuffer());
+  const resumo = loaded.getWorksheet('Resumo dos acordos');
+  assert.equal(resumo.getCell('N5').value, 'DATA DO PAGAMENTO');
+  assert.equal(resumo.getCell('N6').value, 'Parcela 1/4: 22/09/2026\nParcela 2/4: 30/09/2026');
+  assert.equal(resumo.getCell('N6').alignment.wrapText, true);
+  const mensal = criarRelatorioNegociacoes([acordo()], { hoje: '2026-12-01', mes: '2026-10' });
+  assert.equal(mensal.getWorksheet('Resumo dos acordos').getCell('N6').value, '');
 });
