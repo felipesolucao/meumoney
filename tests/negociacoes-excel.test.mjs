@@ -109,7 +109,7 @@ test('resumo exporta tipo e situação pelo mês selecionado, inclusive à vista
     assert.equal(resumo.getCell('L5').value, 'SITUAÇÃO');
     assert.equal(resumo.getCell('K6').value, tipoEsperado);
     assert.equal(resumo.getCell('L6').value, situacaoEsperada);
-    assert.equal(resumo.autoFilter, 'A5:L6');
+    assert.equal(resumo.autoFilter, 'A5:M6');
     assert.equal(resumo.getCell('L1').isMerged, true);
   }
 });
@@ -227,4 +227,34 @@ test('novembro soma contratos e negociações antigos por vencimento e separa sa
   assert.deepEqual(totais.getRow(2).values.slice(1), ['Contratos + negociações', 70, 25, 45, 30]);
   assert.deepEqual(totais.getRow(3).values.slice(1), ['Somente negociações', 30, 15, 15, 0]);
   assert.deepEqual(totais.getRow(4).values.slice(1), ['Somente contratos', 40, 10, 30, 30]);
+});
+
+test('parcela 2/3 paga de acordo antigo aparece no filtro Pago e no Excel como parcelada', async () => {
+  const { negociacoesDoPeriodo } = load('lib/negociacoesPeriodo.ts');
+  const n = { ...acordo(), totalCentavos: 7500, parcelas: [
+    { ...acordo().parcelas[0], vencimento: '2026-09-10', dataPagamento: '2026-09-10' },
+    { ...acordo().parcelas[1], vencimento: '2026-11-13', dataPagamento: '2026-11-13', pagoCentavos: 2500 },
+    { ...acordo().parcelas[2], vencimento: '2026-11-25' },
+  ] };
+  const antes = JSON.stringify(n);
+  const periodo = negociacoesDoPeriodo([n], '2026-11');
+  assert.equal(periodo[0].parcelas.length, 2);
+  const pagas = lib.filtrarParcelasPorStatus(periodo, 'pago', '2026-12-01');
+  assert.equal(pagas.length, 1);
+  assert.equal(pagas[0].totalCentavos, 2500);
+  assert.equal(pagas[0].tipo, 'parcelada');
+  assert.equal(pagas[0].totalParcelasAcordo, 3);
+  assert.deepEqual(pagas[0].parcelas.map(p => p.numero), [2]);
+  const workbook = criarRelatorioNegociacoes(pagas, { mes: '2026-11', hoje: '2026-12-01', criterio: 'recebiveis', acordosCompletos: [n] });
+  const loaded = new ExcelJS.Workbook();
+  await loaded.xlsx.load(await workbook.xlsx.writeBuffer());
+  const detalhe = loaded.getWorksheet('Negociações');
+  assert.equal(detalhe.getCell('H2').value, '2/3');
+  assert.equal(detalhe.getCell('I2').value, 'PAGO');
+  assert.equal(detalhe.getCell('N2').value, 'PARCELADA');
+  const resumo = loaded.getWorksheet('Resumo dos acordos');
+  assert.equal(resumo.getCell('K6').value, 'PARCELADA');
+  assert.equal(resumo.getCell('M6').value, '2/3');
+  assert.equal(resumo.getCell('G7').value, 25);
+  assert.equal(JSON.stringify(n), antes);
 });

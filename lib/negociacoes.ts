@@ -108,3 +108,12 @@ export function resumoNegociacoesPorOrigem(lista: Negociacao[], hoje = hojeBrasi
     atrasado: itens.reduce((s, n) => s + n.parcelas.reduce((t, p) => t + (statusParcela(p, hoje) === 'atrasado' ? Math.max(0, p.valorCentavos - p.pagoCentavos) : 0), 0), 0),
   }));
 }
+
+// Na consulta mensal, o status pertence à parcela, não ao acordo inteiro.
+export function filtrarParcelasPorStatus<T extends Negociacao>(lista: T[], status: string, hoje: string): T[] {
+  if (!status) return lista;
+  return lista.flatMap(n => {
+    const parcelas = n.parcelas.filter(p => statusParcela(p, hoje) === status);
+    return parcelas.length ? [{ ...n, parcelas, totalCentavos: parcelas.reduce((s, p) => s + p.valorCentavos, 0) }] : [];
+  });
+}

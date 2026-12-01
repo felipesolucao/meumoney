@@ -245,3 +245,13 @@ Assim, um acordo de novembro aparece em novembro mesmo sem pagamento e com
 vencimento em dezembro. Esse critério preserva todas as parcelas e o valor total
 do acordo na tela e no Excel. Os critérios de recebimentos por pagamento e de
 recebíveis por pagamento/vencimento continuam disponíveis em **Consultar**.
+
+### Parcelas pagas nos recebíveis mensais
+
+A consulta inicial e “Limpar filtros” usam **Recebíveis: pagamentos e pendências**:
+parcelas com recebimento usam o mês da data do pagamento; sem recebimento, o mês
+do vencimento. A data de criação do acordo não limita essa consulta.
+Nos modos mensais de parcelas, o filtro de status atua sobre cada parcela,
+permitindo consultar uma parcela paga mesmo com outras parcelas pendentes no acordo.
+A modalidade e o total original de parcelas são preservados (por exemplo, 2/3,
+PARCELADA). O resumo do Excel inclui **PARCELAS COM PAGAMENTO**, inclusive parciais.

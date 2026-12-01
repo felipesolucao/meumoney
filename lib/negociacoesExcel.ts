@@ -100,26 +100,26 @@ function adicionarAcordos(workbook: ExcelJS.Workbook, negociacoes: Negociacao[],
   sheet.autoFilter = { from: 'A1', to: `L${Math.max(1, sheet.rowCount)}` };
 }
 
-function adicionarResumo(workbook: ExcelJS.Workbook, negociacoes: Negociacao[], hoje: string, referencia: string, filtros?: string) {
+function adicionarResumo(workbook: ExcelJS.Workbook, negociacoes: NegociacaoPeriodo[], hoje: string, referencia: string, filtros?: string) {
   const resumo = workbook.addWorksheet('Resumo dos acordos');
   const mesReferencia = referencia || hoje.slice(0, 7);
   resumo.addRow(['RELATÓRIO DE NEGOCIAÇÕES']);
   resumo.addRow([`Emitido em ${hoje.split('-').reverse().join('/')} · ${referencia ? `Mês dos recebíveis: ${referencia.split('-').reverse().join('/')}` : 'Todo o histórico'}`]);
   resumo.addRow([`Filtros: ${filtros || 'Todas as negociações'}`]);
-  for (let i = 1; i <= 3; i++) resumo.mergeCells(i, 1, i, 12);
-  cabecalho(resumo, ['EMPRESA', 'CNPJ', 'DATA NEGOCIAÇÃO', 'PARCELAS ORIGINAIS', 'DÉBITO ORIGINAL', 'VALOR NO PERÍODO', 'PAGO DAS PARCELAS', 'SALDO NO PERÍODO', 'PARCELAS PAGAS NO PERÍODO', 'VENCIMENTO NO PERÍODO', 'TIPO DE NEGOCIAÇÃO', 'SITUAÇÃO'], [48, 22, 19, 19, 20, 20, 20, 20, 19, 23, 23, 28], 5);
+  for (let i = 1; i <= 3; i++) resumo.mergeCells(i, 1, i, 13);
+  cabecalho(resumo, ['EMPRESA', 'CNPJ', 'DATA NEGOCIAÇÃO', 'PARCELAS ORIGINAIS', 'DÉBITO ORIGINAL', 'VALOR NO PERÍODO', 'PAGO DAS PARCELAS', 'SALDO NO PERÍODO', 'PARCELAS PAGAS NO PERÍODO', 'VENCIMENTO NO PERÍODO', 'TIPO DE NEGOCIAÇÃO', 'SITUAÇÃO', 'PARCELAS COM PAGAMENTO'], [48, 22, 19, 19, 20, 20, 20, 20, 19, 23, 23, 28, 32], 5);
   const totais = { debito: 0, negociado: 0, pago: 0, saldo: 0 };
   for (const n of negociacoes) {
     const pago = n.parcelas.reduce((total, p) => total + p.pagoCentavos, 0);
     const vencimento = n.parcelas.filter(p => p.pagoCentavos < p.valorCentavos && p.vencimento).map(p => p.vencimento).sort()[0];
-    const linha = resumo.addRow([n.empresa, cnpjExcel(n.cnpj), dataExcel(n.dataNegociacao), n.parcelasOriginais, n.debitoCentavos / 100, n.totalCentavos / 100, pago / 100, saldoNegociacao(n) / 100, `${n.parcelas.filter(p => p.pagoCentavos >= p.valorCentavos).length}/${n.parcelas.length}`, dataExcel(vencimento || ''), n.tipo === 'avista' ? 'À VISTA' : 'PARCELADA', n.tipo === 'avista' && n.dataNegociacao.startsWith(mesReferencia) ? 'À VISTA' : situacao(n.dataNegociacao, mesReferencia)]);
+    const linha = resumo.addRow([n.empresa, cnpjExcel(n.cnpj), dataExcel(n.dataNegociacao), n.parcelasOriginais, n.debitoCentavos / 100, n.totalCentavos / 100, pago / 100, saldoNegociacao(n) / 100, `${n.parcelas.filter(p => p.pagoCentavos >= p.valorCentavos).length}/${n.parcelas.length}`, dataExcel(vencimento || ''), n.tipo === 'avista' ? 'À VISTA' : 'PARCELADA', n.tipo === 'avista' && n.dataNegociacao.startsWith(mesReferencia) ? 'À VISTA' : situacao(n.dataNegociacao, mesReferencia), n.parcelas.filter(p => p.pagoCentavos > 0).map(p => `${p.numero}/${n.totalParcelasAcordo ?? n.parcelas.length}`).join(', ')]);
     formatarLinha(linha);
     for (const coluna of [2, 9]) linha.getCell(coluna).numFmt = '@';
     for (const coluna of [3, 10]) linha.getCell(coluna).numFmt = 'dd/mm/yyyy';
     for (const coluna of [5, 6, 7, 8]) linha.getCell(coluna).numFmt = MOEDA;
     totais.debito += n.debitoCentavos; totais.negociado += n.totalCentavos; totais.pago += pago; totais.saldo += saldoNegociacao(n);
   }
-  resumo.autoFilter = { from: 'A5', to: `L${Math.max(5, resumo.rowCount)}` };
+  resumo.autoFilter = { from: 'A5', to: `M${Math.max(5, resumo.rowCount)}` };
   const total = resumo.addRow(['TOTAL', '', '', '', totais.debito / 100, totais.negociado / 100, totais.pago / 100, totais.saldo / 100]);
   total.font = { bold: true };
   for (const coluna of [5, 6, 7, 8]) total.getCell(coluna).numFmt = MOEDA;
@@ -128,7 +128,7 @@ function adicionarResumo(workbook: ExcelJS.Workbook, negociacoes: Negociacao[], 
   resumo.addRow(['Negociação = parcela/total. Valor a receber = saldo da parcela após os pagamentos, nunca negativo. Valor pago = valor efetivamente recebido da parcela; Data PGTO = data do pagamento da parcela. No modo Parcelas pelo vencimento, a parcela permanece no mês do vencimento mesmo após pagamento. Os demais modos seguem o critério selecionado nos filtros.']);
   resumo.addRow(['Na aba Negociações, a coluna original Parcelas em atraso informa as parcelas originais do débito. Situação do acordo considera todas as parcelas; sem vencimento definido não é classificado como em dia. Situação compara a data do acordo ao mês de referência (mês atual no histórico completo). No resumo, negociação à vista dentro do mês aparece como À VISTA.']);
   resumo.addRow(['Cores: verde = pago; azul = aguardando pagamento; vermelho = atrasada; branco = em aberto. Status calculados na data de emissão. Valores e saldo limitados às parcelas do período.']);
-  for (let i = resumo.rowCount - 3; i <= resumo.rowCount; i++) { resumo.mergeCells(i, 1, i, 12); resumo.getRow(i).height = 30; resumo.getCell(i, 1).alignment = { wrapText: true }; }
+  for (let i = resumo.rowCount - 3; i <= resumo.rowCount; i++) { resumo.mergeCells(i, 1, i, 13); resumo.getRow(i).height = 30; resumo.getCell(i, 1).alignment = { wrapText: true }; }
 }
 
 export async function baixarRelatorioNegociacoes(negociacoes: Negociacao[], opcoes: OpcoesRelatorioNegociacoes = {}) {
