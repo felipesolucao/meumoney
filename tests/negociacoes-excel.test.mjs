@@ -109,7 +109,7 @@ test('resumo exporta tipo e situação pelo mês selecionado, inclusive à vista
     assert.equal(resumo.getCell('L5').value, 'SITUAÇÃO');
     assert.equal(resumo.getCell('K6').value, tipoEsperado);
     assert.equal(resumo.getCell('L6').value, situacaoEsperada);
-    assert.equal(resumo.autoFilter, 'A5:N6');
+    assert.equal(resumo.autoFilter, 'A5:O6');
     assert.equal(resumo.getCell('L1').isMerged, true);
   }
 });
@@ -269,4 +269,35 @@ test('resumo relaciona datas às parcelas recebidas e deixa sem pagamento em bra
   assert.equal(resumo.getCell('N6').alignment.wrapText, true);
   const mensal = criarRelatorioNegociacoes([acordo()], { hoje: '2026-12-01', mes: '2026-10' });
   assert.equal(mensal.getWorksheet('Resumo dos acordos').getCell('N6').value, '');
+});
+
+test('resumo mostra status e aba negociações pagas copia apenas linhas quitadas com totais próprios', async () => {
+  const criar = (id, vencimento, pagoCentavos) => ({ ...acordo(), id, empresa: id, totalCentavos: 2500, parcelas: [
+    { ...acordo().parcelas[0], vencimento, pagoCentavos, dataPagamento: pagoCentavos ? '2026-11-13' : '' },
+  ] });
+  const itens = [
+    criar('Paga', '2026-10-10', 2500),
+    criar('Atrasada', '2026-11-10', 500),
+    criar('Aguardando', '2026-12-02', 0),
+    criar('Vence hoje', '2026-12-01', 0),
+  ];
+  const workbook = criarRelatorioNegociacoes(itens, { hoje: '2026-12-01' });
+  const loaded = new ExcelJS.Workbook();
+  await loaded.xlsx.load(await workbook.xlsx.writeBuffer());
+  const resumo = loaded.getWorksheet('Resumo dos acordos');
+  assert.equal(resumo.getCell('O5').value, 'STATUS');
+  const estados = Object.fromEntries([6, 7, 8, 9].map(r => [resumo.getCell('A' + r).value, resumo.getCell('O' + r).value]));
+  assert.deepEqual(estados, { Paga: 'PAGO', Atrasada: 'ATRASADA', Aguardando: 'AGUARDANDO PAGAMENTO', 'Vence hoje': 'AGUARDANDO PAGAMENTO' });
+  const pagas = loaded.getWorksheet('negociações pagas');
+  assert.deepEqual(pagas.getRow(5).values, resumo.getRow(5).values);
+  assert.equal(pagas.getCell('A6').value, 'Paga');
+  assert.equal(pagas.getCell('O6').value, 'PAGO');
+  assert.equal(pagas.getCell('A7').value, 'TOTAL');
+  assert.equal(pagas.getCell('F7').value, 25);
+  assert.equal(pagas.getCell('G7').value, 25);
+  assert.equal(pagas.getCell('H7').value, 0);
+  assert.equal(pagas.autoFilter, 'A5:O6');
+  const vazio = criarRelatorioNegociacoes([itens[1]], { hoje: '2026-12-01' }).getWorksheet('negociações pagas');
+  assert.equal(vazio.getCell('A6').value, 'TOTAL');
+  assert.equal(vazio.getCell('G6').value, 0);
 });
