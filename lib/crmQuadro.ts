@@ -11,7 +11,7 @@ export function agruparPorColuna(leads: LeadCrmResumo[]): Map<string, LeadCrmRes
   return mapa;
 }
 
-export type OrdenacaoColuna = 'manual' | 'parcelas_desc' | 'parcelas_asc' | 'valor_desc' | 'valor_asc';
+export type OrdenacaoColuna = 'manual' | 'parcelas_desc' | 'parcelas_asc' | 'valor_desc' | 'valor_asc' | 'vencimento_asc' | 'vencimento_desc';
 export type ColunaFiltroState = { busca: string; ordenacao: OrdenacaoColuna };
 export const FILTRO_COLUNA_VAZIO: ColunaFiltroState = { busca: '', ordenacao: 'manual' };
 
@@ -19,6 +19,18 @@ export function aplicarFiltroColuna(lista: LeadCrmResumo[], filtro: ColunaFiltro
   const busca = filtro.busca.trim().toLowerCase();
   const resultado = busca ? lista.filter(lead => lead.nome.toLowerCase().includes(busca)) : [...lista];
   if (filtro.ordenacao === 'manual') return resultado;
+  if (filtro.ordenacao.startsWith('vencimento_')) {
+    const antigo = filtro.ordenacao === 'vencimento_asc';
+    const campo = antigo ? 'parcelaMaisAntiga' : 'parcelaMaisRecente';
+    return resultado.sort((a, b) => {
+      const dataA = a[campo] ? Date.parse(a[campo]) : NaN;
+      const dataB = b[campo] ? Date.parse(b[campo]) : NaN;
+      const vazioA = !Number.isFinite(dataA);
+      const vazioB = !Number.isFinite(dataB);
+      if (vazioA || vazioB) return Number(vazioA) - Number(vazioB);
+      return (dataA - dataB) * (antigo ? 1 : -1);
+    });
+  }
   const campo = filtro.ordenacao.startsWith('parcelas_') ? 'quantidadeParcelas' : 'valorEmAberto';
   const direcao = filtro.ordenacao.endsWith('_asc') ? 1 : -1;
   return resultado.sort((a, b) => {

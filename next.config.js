@@ -33,19 +33,11 @@ const withPWA = require("@ducanh2912/next-pwa").default({
   // não precisa adicionar isso manualmente em nenhum componente.
   register: true,
 
-  // Quando existe uma versão nova do service worker esperando (usuário
-  // deixou uma aba aberta enquanto um novo deploy saía), assume o controle
-  // imediatamente (skipWaiting/clientsClaim — explícitos aqui, embora já
-  // sejam o padrão do plugin, pra deixar a intenção clara) e recarrega a
-  // aba sozinha quando a conexão volta (reloadOnOnline). Só isso ainda
-  // deixa uma janela: a própria requisição de um F5 pode ser servida pelo
-  // worker antigo antes da troca terminar — por isso components/
-  // PwaAtualizador.tsx também escuta "controllerchange" e recarrega a
-  // página assim que o worker novo assume, garantindo a atualização sem
-  // precisar de dois refreshes.
+  // A atualização do worker não deve recarregar uma tela em uso.
+  // A nova versão da interface aparece na próxima navegação ou atualização manual.
   skipWaiting: true,
   clientsClaim: true,
-  reloadOnOnline: true,
+  reloadOnOnline: false,
 
   // fallbacks: {} (vazio de propósito, e é opção de nível raiz — não vai
   // dentro de "workboxOptions") — o plugin detecta sozinho a pasta

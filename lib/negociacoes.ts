@@ -93,3 +93,18 @@ export function chaveEmpresa(n: DadosNegociacao & { clienteId?: string }) {
 export function saldoNegociacao(n: Pick<DadosNegociacao, 'parcelas' | 'totalCentavos'>): number {
   return n.parcelas.length ? n.parcelas.reduce((s, p) => s + Math.max(0, p.valorCentavos - p.pagoCentavos), 0) : n.totalCentavos;
 }
+
+// A lista recebida já contém somente as parcelas do período e os filtros aplicados.
+export function resumoNegociacoesPorOrigem(lista: Negociacao[], hoje = hojeBrasil()) {
+  return [
+    { origem: 'Contratos + negociações', itens: lista },
+    { origem: 'Somente negociações', itens: lista.filter(n => !n.contratoId) },
+    { origem: 'Somente contratos', itens: lista.filter(n => !!n.contratoId) },
+  ].map(({ origem, itens }) => ({
+    origem,
+    total: itens.reduce((s, n) => s + n.totalCentavos, 0),
+    recebido: itens.reduce((s, n) => s + n.parcelas.reduce((t, p) => t + p.pagoCentavos, 0), 0),
+    aReceber: itens.reduce((s, n) => s + saldoNegociacao(n), 0),
+    atrasado: itens.reduce((s, n) => s + n.parcelas.reduce((t, p) => t + (statusParcela(p, hoje) === 'atrasado' ? Math.max(0, p.valorCentavos - p.pagoCentavos) : 0), 0), 0),
+  }));
+}
