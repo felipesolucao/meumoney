@@ -89,3 +89,62 @@ test('Excel mantém acréscimos recebidos, contabiliza quitação e preserva sal
   assert.equal(resumo.getCell('I6').value, '1/4');
   assert.equal(resumo.getCell('H7').value, 70);
 });
+
+test('resumo exporta tipo e situação pelo mês selecionado, inclusive à vista e virada de ano', async () => {
+  const casos = [
+    ['parcelada', '2025-12-20', 'PARCELADA', 'NEGOC. ANTERIOR'],
+    ['parcelada', '2026-01-02', 'PARCELADA', 'NEGOC. DENTRO DO MÊS'],
+    ['avista', '2025-12-20', 'À VISTA', 'NEGOC. ANTERIOR'],
+    ['avista', '2026-01-02', 'À VISTA', 'À VISTA'],
+  ];
+  for (const [tipo, dataNegociacao, tipoEsperado, situacaoEsperada] of casos) {
+    const n = { ...acordo(), tipo, dataNegociacao, parcelas: [
+      { numero: 1, valorCentavos: 10000, pagoCentavos: 0, dataPagamento: '', vencimento: '2026-01-20', situacao: 'em_aberto' },
+    ] };
+    const workbook = criarRelatorioNegociacoes([n], { hoje: '2026-10-02', mes: '2026-01' });
+    const loaded = new ExcelJS.Workbook();
+    await loaded.xlsx.load(await workbook.xlsx.writeBuffer());
+    const resumo = loaded.getWorksheet('Resumo dos acordos');
+    assert.equal(resumo.getCell('K5').value, 'TIPO DE NEGOCIAÇÃO');
+    assert.equal(resumo.getCell('L5').value, 'SITUAÇÃO');
+    assert.equal(resumo.getCell('K6').value, tipoEsperado);
+    assert.equal(resumo.getCell('L6').value, situacaoEsperada);
+    assert.equal(resumo.autoFilter, 'A5:L6');
+    assert.equal(resumo.getCell('L1').isMerged, true);
+  }
+});
+
+test('resumo do histórico usa mês de emissão e preserva tipo parcelada com uma parcela no mês', () => {
+  const historico = criarRelatorioNegociacoes([acordo()], { hoje: '2026-09-30' }).getWorksheet('Resumo dos acordos');
+  assert.equal(historico.getCell('L6').value, 'NEGOC. DENTRO DO MÊS');
+  const mensal = criarRelatorioNegociacoes([acordo()], { hoje: '2026-10-02', mes: '2026-10' }).getWorksheet('Resumo dos acordos');
+  assert.equal(mensal.getCell('K6').value, 'PARCELADA');
+  assert.equal(mensal.getCell('L6').value, 'NEGOC. ANTERIOR');
+});
+
+test('recebíveis e Excel incluem pagamento de 13/11 mesmo com acordo e vencimento fora de novembro', async () => {
+  const { negociacoesDoPeriodo } = load('lib/negociacoesPeriodo.ts');
+  for (const tipo of ['avista', 'parcelada']) {
+    for (const vencimento of ['2026-10-10', '2026-12-10']) {
+      // Cenário sintético: não representa uma consulta ao cadastro da empresa.
+      const paga = { numero: 1, valorCentavos: 10000, pagoCentavos: 5000, dataPagamento: '2026-11-13', vencimento, situacao: 'aguardando' };
+      const pendente = { ...paga, numero: 2, pagoCentavos: 0, dataPagamento: '', vencimento: '2026-12-20' };
+      const n = { ...acordo(), empresa: 'Empresa de teste', tipo, dataNegociacao: '2026-09-20', totalCentavos: tipo === 'avista' ? 10000 : 20000, parcelas: tipo === 'avista' ? [paga] : [paga, pendente] };
+      const recebiveis = negociacoesDoPeriodo([n], '2026-11');
+      assert.equal(recebiveis.length, 1);
+      assert.deepEqual(recebiveis[0].parcelas, [paga]);
+      assert.equal(lib.resumoNegociacoes(recebiveis).pago, 5000);
+      const workbook = criarRelatorioNegociacoes(recebiveis, { hoje: '2026-12-01', mes: '2026-11' });
+      const loaded = new ExcelJS.Workbook();
+      await loaded.xlsx.load(await workbook.xlsx.writeBuffer());
+      const detalhes = loaded.getWorksheet('Negociações');
+      assert.equal(detalhes.rowCount, 2);
+      assert.equal(detalhes.getCell('J2').value.toISOString().slice(0, 10), '2026-11-13');
+      assert.equal(detalhes.getCell('K2').value, 50);
+      assert.equal(detalhes.getCell('H2').value, tipo === 'avista' ? '1/1' : '1/2');
+      const resumo = loaded.getWorksheet('Resumo dos acordos');
+      assert.equal(resumo.getCell('G6').value, 50);
+      assert.equal(resumo.getCell('G7').value, 50);
+    }
+  }
+});

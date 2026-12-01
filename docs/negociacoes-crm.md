@@ -121,7 +121,10 @@ das parcelas, não a data de criação da negociação. “Parcelas em atraso”
 corresponde às parcelas originais em aberto informadas no acordo.
 
 A aba **Resumo dos acordos** registra os filtros, valor das parcelas do mês, total pago dessas parcelas,
-saldo e próximo vencimento dentro do mês, por acordo. Os totais contam cada acordo uma vez:
+saldo e próximo vencimento dentro do mês, por acordo. Inclui **TIPO DE NEGOCIAÇÃO**
+(À VISTA ou PARCELADA) e **SITUAÇÃO** (NEGOC. ANTERIOR ou NEGOC. DENTRO DO MÊS).
+Para negociações à vista feitas no mês de referência, a situação é **À VISTA**.
+No histórico completo, a referência é o mês da emissão. Os totais contam cada acordo uma vez:
 o débito original se repete nas linhas de parcelas da primeira aba e não deve
 ser somado ali. O arquivo não altera dados no CRM.
 

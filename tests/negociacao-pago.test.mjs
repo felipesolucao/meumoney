@@ -11,8 +11,8 @@ function load(file, deps = {}) {
   return mod.exports;
 }
 const lib = load('lib/negociacoes.ts');
-function formulario(vencimento, onSalvar) {
-  const dados = { empresa: 'Empresa', cnpj: '12345678000190', tipo: 'avista', dataNegociacao: '2020-01-01', debitoCentavos: 15000, totalCentavos: 12345, parcelasOriginais: 1, observacoes: '', parcelas: [{ ...lib.gerarParcelas(12345, 1, vencimento)[0], pagoCentavos: 500, dataPagamento: '2020-01-01' }] };
+function formulario(vencimento, onSalvar, dataPagamento = '') {
+  const dados = { empresa: 'Empresa', cnpj: '12345678000190', tipo: 'avista', dataNegociacao: '2020-01-01', debitoCentavos: 15000, totalCentavos: 12345, parcelasOriginais: 1, observacoes: '', parcelas: [{ ...lib.gerarParcelas(12345, 1, vencimento)[0], pagoCentavos: 500, dataPagamento }] };
   let index = 0;
   const estados = [];
   const Component = load('components/crm/NegociacaoFormulario.tsx', {
@@ -60,4 +60,18 @@ test('falha ao salvar mantém os dados e permite tentar novamente', async () => 
   assert.equal(estados[7], false);
   assert.equal(estados[0], dados);
   assert.equal(estados[0].parcelas[0].pagoCentavos, 500);
+});
+
+test('Pago preserva 13/11/2026 informado mesmo com vencimento em outro mês', async () => {
+  for (const vencimento of ['2026-10-10', '2026-12-10']) {
+    let salvo;
+    const { tree } = formulario(vencimento, async valor => { salvo = valor; }, '2026-11-13');
+    nodes(tree).find(n => n.type === 'button' && n.props.children === 'Pago').props.onClick();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(salvo.parcelas[0].dataPagamento, '2026-11-13');
+    assert.equal(salvo.parcelas[0].vencimento, vencimento);
+    const { negociacoesDoMes } = load('lib/negociacoesPeriodo.ts');
+    assert.equal(negociacoesDoMes([salvo], '2026-11')[0].parcelas[0].pagoCentavos, 12345);
+    assert.deepEqual(negociacoesDoMes([salvo], vencimento.slice(0, 7)), []);
+  }
 });

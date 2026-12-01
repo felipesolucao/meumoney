@@ -76,3 +76,22 @@ test('histórico completo preserva contratos quitados, acordos antigos e parcela
   assert.equal(mensal.length, 2);
   assert.equal(mensal[1].parcelas[0].dataPagamento, '2026-10-01');
 });
+
+test('edições de vencimento e pagamento movem a parcela para meses anteriores e posteriores', () => {
+  const parcela = { numero: 1, vencimento: '2026-11-13', valorCentavos: 1000, pagoCentavos: 0, dataPagamento: '' };
+  const acordo = { ...n, parcelas: [parcela] };
+  for (const destino of ['2026-09-13', '2027-01-13']) {
+    parcela.vencimento = destino;
+    assert.equal(negociacoesDoMes([acordo], destino.slice(0, 7))[0].parcelas.length, 1);
+    assert.deepEqual(negociacoesDoMes([acordo], '2026-11'), []);
+  }
+  parcela.pagoCentavos = 500;
+  for (const destino of ['2026-11-13', '2026-10-13']) {
+    parcela.dataPagamento = destino;
+    assert.equal(negociacoesDoMes([acordo], destino.slice(0, 7))[0].parcelas[0].pagoCentavos, 500);
+    assert.deepEqual(negociacoesDoMes([acordo], '2027-01'), []);
+  }
+  parcela.vencimento = '2026-08-13';
+  assert.equal(negociacoesDoMes([acordo], '2026-10')[0].parcelas.length, 1);
+  assert.deepEqual(negociacoesDoMes([acordo], '2026-08'), []);
+});

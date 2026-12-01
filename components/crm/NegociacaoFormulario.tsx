@@ -66,11 +66,12 @@ export default function NegociacaoFormulario({ inicial, onSalvar, onExcluir, onF
   }
   async function pagarCombinado(i: number) {
     const p = dados.parcelas[i];
-    if (!p.vencimento || p.vencimento > hojeBrasil()) {
-      setErro('Para usar Pago, informe um vencimento até hoje. Se recebeu em outra data, preencha o total pago e a data do pagamento e salve.');
+    const dataPagamento = p.dataPagamento || p.vencimento;
+    if (!dataPagamento || dataPagamento > hojeBrasil()) {
+      setErro('Para usar Pago, informe a data do pagamento até hoje ou um vencimento até hoje.');
       return;
     }
-    const proximos = { ...dados, parcelas: dados.parcelas.map((item, j) => j === i ? { ...item, pagoCentavos: item.valorCentavos, dataPagamento: item.vencimento } : item) };
+    const proximos = { ...dados, parcelas: dados.parcelas.map((item, j) => j === i ? { ...item, pagoCentavos: item.valorCentavos, dataPagamento } : item) };
     await salvarDados(proximos);
   }
   async function excluir() {
@@ -157,7 +158,7 @@ export default function NegociacaoFormulario({ inicial, onSalvar, onExcluir, onF
             <label>Total pago (R$)<input aria-label={`Total pago parcela ${p.numero}`} className="crm-input" type="number" min="0" step="0.01" required value={p.pagoCentavos / 100} onChange={e => parcela(i, { pagoCentavos: centavos(e.target.value) })} /></label>
             <label>Data do pagamento<input aria-label={`Data pagamento parcela ${p.numero}`} className="crm-input" type="date" required={p.pagoCentavos > 0} max={hojeBrasil()} value={p.dataPagamento} onChange={e => parcela(i, { dataPagamento: e.target.value })} /></label>
             {dados.tipo === 'avista' ? <>
-              <p className="crm-hint">“Pago” salva a negociação com o valor integral e o vencimento combinado como data do pagamento. Para outro valor ou data, edite os campos e use “Salvar negociação”.</p>
+              <p className="crm-hint">“Pago” salva o valor integral usando a data do pagamento informada; se estiver vazia, usa o vencimento combinado. Para pagamento parcial, preencha o total pago e a data e use “Salvar negociação”.</p>
               <button type="button" className="crm-btn crm-btn-primary" disabled={ocupado || p.pagoCentavos >= p.valorCentavos} onClick={() => void pagarCombinado(i)}>{salvando ? 'Salvando…' : 'Pago'}</button>
             </> : <button type="button" className="crm-btn crm-btn-ghost" disabled={p.pagoCentavos >= p.valorCentavos} onClick={() => parcela(i, { pagoCentavos: p.valorCentavos, dataPagamento: hojeBrasil() })}>Quitar hoje</button>}
           </section>)}
